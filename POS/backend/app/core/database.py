@@ -1,4 +1,6 @@
+from typing import AsyncGenerator
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.core.config import settings
@@ -11,7 +13,7 @@ ACTIVE_DATABASE_URL = settings.LOCAL_DATABASE_URL if IS_LOCAL else settings.DATA
 
 
 def _build_engine(url: str):
-    """Create an engine suited to the dialect.
+    """Create a synchronous engine suited to the dialect.
 
     SQLite (local/offline mode) needs ``check_same_thread=False`` and no pool
     tuning; Postgres gets a pooled, pre-pinged engine.
@@ -32,6 +34,19 @@ def _build_engine(url: str):
             cursor.close()
 
         return sqlite_engine
+    
+    # Convert postgresql:// to postgresql+asyncpg:// for async support
+    if url.startswith("postgresql://"):
+        async_url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        # For backward compatibility, also keep sync engine
+        return create_engine(
+            url,
+            pool_size=10,
+            max_overflow=20,
+            pool_recycle=300,
+            pool_pre_ping=True,
+        )
+    
     return create_engine(
         url,
         pool_size=10,
@@ -41,10 +56,44 @@ def _build_engine(url: str):
     )
 
 
+def _build_async_engine(url: str):
+    """Create an async engine for PostgreSQL connections.
+    
+    SQLite doesn't support async in SQLAlchemy, so we return None for it.
+    """
+    if url.startswith("sqlite"):
+        return None
+    
+    # Convert postgresql:// to postgresql+asyncpg://
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    
+    return create_async_engine(
+        url,
+        pool_size=10,
+        max_overflow=20,
+        pool_recycle=300,
+        pool_pre_ping=True,
+        echo=settings.ENVIRONMENT == "development",
+    )
+
+
 engine = _build_engine(ACTIVE_DATABASE_URL)
+async_engine = _build_async_engine(ACTIVE_DATABASE_URL)
 IS_SQLITE = engine.dialect.name == "sqlite"
+IS_ASYNC_AVAILABLE = async_engine is not None
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+if IS_ASYNC_AVAILABLE:
+    AsyncSessionLocal = async_sessionmaker(
+        async_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+    )
+else:
+    AsyncSessionLocal = None
 
 
 class Base(DeclarativeBase):
@@ -52,11 +101,24 @@ class Base(DeclarativeBase):
 
 
 def get_db():
+    """Synchronous database session dependency (for compatibility)."""
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+
+async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
+    """Async database session dependency (preferred for new code)."""
+    if not IS_ASYNC_AVAILABLE:
+        raise RuntimeError("Async database sessions are only available for PostgreSQL")
+    
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+        finally:
+            await session.close()
 
 
 def for_update(query):
