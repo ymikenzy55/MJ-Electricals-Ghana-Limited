@@ -48,19 +48,41 @@ _MIGRATIONS = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Application lifespan manager - runs on startup and shutdown."""
+    # Startup
+    logger.info("Website backend starting up...")
+    
     # Create website-owned tables only. The POS tables (products, branches,
     # branch_inventory ...) belong to the POS backend and are never touched.
-    Base.metadata.create_all(bind=engine, tables=[Base.metadata.tables[t] for t in _WEBSITE_TABLES])
-    with engine.begin() as conn:
+    async with engine.begin() as conn:
+        # Run table creation
+        await conn.run_sync(
+            lambda sync_conn: Base.metadata.create_all(
+                bind=sync_conn, 
+                tables=[Base.metadata.tables[t] for t in _WEBSITE_TABLES]
+            )
+        )
+        
+        # Run migrations
         for stmt in _MIGRATIONS:
-            conn.execute(text(stmt))
+            await conn.execute(text(stmt))
+        
+        await conn.commit()
+    
+    # Security checks
     if settings.SECRET_KEY in ("", "change-me") or len(settings.SECRET_KEY) < 24:
-        logger.warning("SECRET_KEY is weak, set a long random value in Website/backend/.env")
+        logger.warning("⚠️  SECRET_KEY is weak, set a long random value in Website/backend/.env")
     if not settings.ADMIN_API_KEY:
-        logger.warning("ADMIN_API_KEY is not set; falling back to SECRET_KEY for the POS admin key")
-    logger.info("Website backend started")
+        logger.warning("⚠️  ADMIN_API_KEY is not set; falling back to SECRET_KEY for the POS admin key")
+    
+    logger.info("✅ Website backend started successfully")
+    
     yield
-    logger.info("Website backend shutting down")
+    
+    # Shutdown
+    logger.info("Website backend shutting down...")
+    await engine.dispose()
+    logger.info("✅ Website backend stopped")
 
 
 _prod = settings.ENVIRONMENT != "development"
@@ -111,5 +133,6 @@ for r in (catalog, auth, checkout, engagement, admin):
 
 
 @app.get("/api/v1/health")
-def health():
+async def health():
+    """Health check endpoint."""
     return {"status": "ok", "service": "mj-website"}

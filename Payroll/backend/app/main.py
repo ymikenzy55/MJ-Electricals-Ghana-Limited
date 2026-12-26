@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 
 from app.core.config import settings
-from app.core.database import Base, SessionLocal, engine
+from app.core.database import Base, AsyncSessionLocal, engine
 from app.core.statutory import DEFAULT_TAX_BANDS
 from app.models import PayrollHoliday, PayrollSetting
 from app.routers import (
@@ -64,37 +64,66 @@ _MIGRATIONS = [
 ]
 
 
-def _bootstrap() -> None:
-    Base.metadata.create_all(bind=engine)  # only payroll_* tables are registered on this Base
-    with engine.begin() as conn:
+async def _bootstrap() -> None:
+    """Bootstrap database schema and default data."""
+    # Create tables
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        
+        # Run migrations
         for stmt in _MIGRATIONS:
-            conn.execute(text(stmt))
-    db = SessionLocal()
-    try:
-        auth.seed_admin(db)
-        if db.get(PayrollSetting, 1) is None:
-            db.add(PayrollSetting(
-                id=1, company_name=settings.COMPANY_NAME, tax_bands=DEFAULT_TAX_BANDS,
-                working_days_per_month=settings.WORKING_DAYS_PER_MONTH,
-                work_start_time=settings.WORK_START_TIME,
-            ))
-        have = {h.date for h in db.execute(select(PayrollHoliday)).scalars()}
-        for year in (date.today().year, date.today().year + 1):
-            for d, name in ghana_fixed_holidays(year):
-                if d not in have:
-                    db.add(PayrollHoliday(date=d, name=name))
-        db.commit()
-    finally:
-        db.close()
+            await conn.execute(text(stmt))
+        
+        await conn.commit()
+    
+    # Seed default data
+    async with AsyncSessionLocal() as db:
+        try:
+            await auth.seed_admin(db)
+            
+            # Create default settings if not exists
+            result = await db.get(PayrollSetting, 1)
+            if result is None:
+                db.add(PayrollSetting(
+                    id=1, 
+                    company_name=settings.COMPANY_NAME, 
+                    tax_bands=DEFAULT_TAX_BANDS,
+                    working_days_per_month=settings.WORKING_DAYS_PER_MONTH,
+                    work_start_time=settings.WORK_START_TIME,
+                ))
+            
+            # Seed holidays
+            result = await db.execute(select(PayrollHoliday))
+            have = {h.date for h in result.scalars()}
+            for year in (date.today().year, date.today().year + 1):
+                for d, name in ghana_fixed_holidays(year):
+                    if d not in have:
+                        db.add(PayrollHoliday(date=d, name=name))
+            
+            await db.commit()
+        finally:
+            await db.close()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _bootstrap()
+    """Application lifespan manager - runs on startup and shutdown."""
+    # Startup
+    logger.info("Payroll backend starting up...")
+    
+    await _bootstrap()
+    
     if settings.SECRET_KEY in ("change-me", "") or len(settings.SECRET_KEY) < 24:
-        logger.warning("SECRET_KEY is weak, set a long random value in Payroll/backend/.env")
-    logger.info("Payroll API ready")
+        logger.warning("⚠️  SECRET_KEY is weak, set a long random value in Payroll/backend/.env")
+    
+    logger.info("✅ Payroll backend started successfully")
+    
     yield
+    
+    # Shutdown
+    logger.info("Payroll backend shutting down...")
+    await engine.dispose()
+    logger.info("✅ Payroll backend stopped")
 
 
 _prod = settings.ENVIRONMENT != "development"
@@ -138,5 +167,6 @@ for r in (auth, employees, attendance, attendance_reports, payments, payroll, wo
 
 
 @app.get("/api/v1/health")
-def health():
+async def health():
+    """Health check endpoint."""
     return {"status": "ok", "service": "mj-payroll"}
