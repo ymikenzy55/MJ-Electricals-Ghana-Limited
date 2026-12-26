@@ -69,6 +69,8 @@ def _build_async_engine(url: str):
             logger.error(f"❌ Invalid DATABASE_URL format: {url}")
             raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
     
+    print(f"🔍 POS backend: Creating async engine with URL: {url}")
+    
     return create_async_engine(
         url,
         pool_size=10,

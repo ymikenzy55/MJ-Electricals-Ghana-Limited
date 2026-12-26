@@ -3,28 +3,60 @@
 Shares the same PostgreSQL database as the POS. The website reads the POS
 product/variant tables directly (read-only) and writes orders to its own
 website_orders table.
+
+Note: Website backend uses synchronous sessions for now since most endpoints
+are read-only catalog queries. Can be migrated to async later if needed.
 """
 import logging
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Generator
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
 logger = logging.getLogger("mj_website")
 
-# Ensure we're using asyncpg driver
+# Get database URL and prepare both sync and async versions
 database_url = settings.DATABASE_URL
-if not database_url.startswith("postgresql+asyncpg://"):
-    if database_url.startswith("postgresql://"):
-        database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+print(f"🔍 Website backend: Raw DATABASE_URL from settings: {database_url}")
+
+# Sync URL for psycopg2 (remove +asyncpg)
+sync_url = database_url
+if sync_url.startswith("postgresql+asyncpg://"):
+    sync_url = sync_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+
+# Async URL for asyncpg (add +asyncpg if needed)
+async_url = database_url
+if not async_url.startswith("postgresql+asyncpg://"):
+    if async_url.startswith("postgresql://"):
+        async_url = async_url.replace("postgresql://", "postgresql+asyncpg://", 1)
     else:
         logger.error(f"❌ Invalid DATABASE_URL format: {database_url}")
         raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
 
-engine = create_async_engine(
-    database_url,
+print(f"🔍 Website backend: Sync connection string: {sync_url}")
+print(f"🔍 Website backend: Async connection string: {async_url}")
+
+# Synchronous engine (for catalog endpoints)
+engine = create_engine(
+    sync_url,
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=300,
+    pool_pre_ping=True,
+    echo=settings.ENVIRONMENT == "development",
+)
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    expire_on_commit=False,
+)
+
+# Async engine (for future async endpoints)
+async_engine = create_async_engine(
+    async_url,
     pool_size=10,
     max_overflow=20,
     pool_recycle=300,
@@ -33,7 +65,7 @@ engine = create_async_engine(
 )
 
 AsyncSessionLocal = async_sessionmaker(
-    engine, 
+    async_engine, 
     class_=AsyncSession,
     expire_on_commit=False,
     autoflush=False,
@@ -44,7 +76,17 @@ class Base(DeclarativeBase):
     pass
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+def get_db() -> Generator[Session, None, None]:
+    """Synchronous database session dependency (used by catalog endpoints)."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
+    """Async database session dependency (for future async endpoints)."""
     async with AsyncSessionLocal() as session:
         try:
             yield session
@@ -55,10 +97,10 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 async def test_connection() -> bool:
     """Test database connection and return True if successful."""
     try:
-        async with engine.connect() as conn:
-            result = await conn.execute(text("SELECT 1"))
-            result.scalar()
-        logger.info("✅ Website backend: Database connection successful")
+        # Test sync connection
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        logger.info("✅ Website backend: Database connection successful (sync)")
         return True
     except Exception as e:
         logger.error(f"❌ Website backend: Database connection failed - {e}")

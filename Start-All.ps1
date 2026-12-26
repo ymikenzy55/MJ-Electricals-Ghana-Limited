@@ -18,10 +18,10 @@ function Test-Up($url) {
 
 function Start-Server($name, $health, $exe, $arguments, $dir, $logName) {
     if (Test-Up $health) { Write-Host "[skip] $name already running"; return }
-    $logDir = Join-Path $root "logs"; New-Item -ItemType Directory -Force $logDir | Out-Null
-    Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $dir -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $logDir "$logName.out.log") -RedirectStandardError (Join-Path $logDir "$logName.err.log")
-    Write-Host "[start] $name"
+    # Start process in new PowerShell window with output to terminal
+    $argString = $arguments -join " "
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$dir'; & $exe $argString" -WindowStyle Normal
+    Write-Host "[start] $name (output to terminal)"
 }
 
 function Backend($name, $dir, $port) {

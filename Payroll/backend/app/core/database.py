@@ -11,12 +11,16 @@ logger = logging.getLogger("mj_payroll")
 
 # Ensure we're using asyncpg driver
 database_url = settings.DATABASE_URL
+print(f"🔍 Payroll backend: Raw DATABASE_URL from settings: {database_url}")
+
 if not database_url.startswith("postgresql+asyncpg://"):
     if database_url.startswith("postgresql://"):
         database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
     else:
         logger.error(f"❌ Invalid DATABASE_URL format: {database_url}")
         raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
+
+print(f"🔍 Payroll backend: Final connection string: {database_url}")
 
 engine = create_async_engine(
     database_url,
