@@ -2,13 +2,28 @@
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.statutory import DEFAULT_TAX_BANDS
 from app.models import PayrollAuditLog, PayrollHoliday, PayrollSetting
 
 
-def get_settings(db: Session) -> PayrollSetting:
+async def get_settings(db: AsyncSession) -> PayrollSetting:
+    """Get payroll settings (async)."""
+    s = await db.get(PayrollSetting, 1)
+    if s is None:
+        s = PayrollSetting(id=1, tax_bands=DEFAULT_TAX_BANDS)
+        db.add(s)
+        await db.commit()
+        await db.refresh(s)
+    if not s.tax_bands:
+        s.tax_bands = DEFAULT_TAX_BANDS
+    return s
+
+
+def get_settings_sync(db: Session) -> PayrollSetting:
+    """Get payroll settings (sync - for backward compatibility)."""
     s = db.get(PayrollSetting, 1)
     if s is None:
         s = PayrollSetting(id=1, tax_bands=DEFAULT_TAX_BANDS)
@@ -20,7 +35,16 @@ def get_settings(db: Session) -> PayrollSetting:
     return s
 
 
-def audit(db: Session, action: str, entity_type: str, entity_id: int | None, details: str, actor: str = "admin") -> None:
+async def audit(db: AsyncSession, action: str, entity_type: str, entity_id: int | None, details: str, actor: str = "admin") -> None:
+    """Add audit log entry (async)."""
+    db.add(PayrollAuditLog(
+        action=action, entity_type=entity_type, entity_id=entity_id,
+        actor=actor, details=details[:2000],
+    ))
+
+
+def audit_sync(db: Session, action: str, entity_type: str, entity_id: int | None, details: str, actor: str = "admin") -> None:
+    """Add audit log entry (sync - for backward compatibility)."""
     db.add(PayrollAuditLog(
         action=action, entity_type=entity_type, entity_id=entity_id,
         actor=actor, details=details[:2000],
@@ -48,7 +72,17 @@ def working_weekdays(s: PayrollSetting) -> set[int]:
     return days or {0, 1, 2, 3, 4, 5}
 
 
-def holiday_dates(db: Session, start: date, end: date) -> dict[date, str]:
+async def holiday_dates(db: AsyncSession, start: date, end: date) -> dict[date, str]:
+    """Get holidays in date range (async)."""
+    result = await db.execute(
+        select(PayrollHoliday).where(PayrollHoliday.date >= start, PayrollHoliday.date <= end)
+    )
+    rows = result.scalars().all()
+    return {h.date: h.name for h in rows}
+
+
+def holiday_dates_sync(db: Session, start: date, end: date) -> dict[date, str]:
+    """Get holidays in date range (sync - for backward compatibility)."""
     rows = db.execute(
         select(PayrollHoliday).where(PayrollHoliday.date >= start, PayrollHoliday.date <= end)
     ).scalars().all()
