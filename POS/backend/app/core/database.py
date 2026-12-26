@@ -1,9 +1,12 @@
+import logging
 from typing import AsyncGenerator
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.core.config import settings
+
+logger = logging.getLogger("mj_pos")
 
 # "local" mode: the app database is the on-device SQLite file and the cloud
 # DATABASE_URL is used only by the sync engine. "cloud" mode keeps the
@@ -35,20 +38,14 @@ def _build_engine(url: str):
 
         return sqlite_engine
     
-    # Convert postgresql:// to postgresql+asyncpg:// for async support
-    if url.startswith("postgresql://"):
-        async_url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
-        # For backward compatibility, also keep sync engine
-        return create_engine(
-            url,
-            pool_size=10,
-            max_overflow=20,
-            pool_recycle=300,
-            pool_pre_ping=True,
-        )
+    # For PostgreSQL, keep sync engine for backward compatibility
+    # Convert postgresql+asyncpg:// back to postgresql:// for psycopg
+    sync_url = url
+    if url.startswith("postgresql+asyncpg://"):
+        sync_url = url.replace("postgresql+asyncpg://", "postgresql://", 1)
     
     return create_engine(
-        url,
+        sync_url,
         pool_size=10,
         max_overflow=20,
         pool_recycle=300,
@@ -64,9 +61,13 @@ def _build_async_engine(url: str):
     if url.startswith("sqlite"):
         return None
     
-    # Convert postgresql:// to postgresql+asyncpg://
-    if url.startswith("postgresql://"):
-        url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    # Ensure we're using asyncpg
+    if not url.startswith("postgresql+asyncpg://"):
+        if url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        else:
+            logger.error(f"❌ Invalid DATABASE_URL format: {url}")
+            raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
     
     return create_async_engine(
         url,
@@ -119,6 +120,26 @@ async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
             yield session
         finally:
             await session.close()
+
+
+async def test_connection() -> bool:
+    """Test database connection and return True if successful."""
+    try:
+        if IS_SQLITE:
+            # Test SQLite connection
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            logger.info("✅ POS backend: SQLite database connection successful (Local mode)")
+        else:
+            # Test async PostgreSQL connection
+            async with async_engine.connect() as conn:
+                result = await conn.execute(text("SELECT 1"))
+                result.scalar()
+            logger.info("✅ POS backend: PostgreSQL database connection successful")
+        return True
+    except Exception as e:
+        logger.error(f"❌ POS backend: Database connection failed - {e}")
+        return False
 
 
 def for_update(query):

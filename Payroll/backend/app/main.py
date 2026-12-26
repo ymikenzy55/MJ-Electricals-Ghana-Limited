@@ -111,6 +111,12 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Payroll backend starting up...")
     
+    # Test database connection
+    from app.core.database import test_connection
+    db_ok = await test_connection()
+    if not db_ok:
+        logger.error("⚠️  Payroll backend starting WITHOUT database connection")
+    
     await _bootstrap()
     
     if settings.SECRET_KEY in ("change-me", "") or len(settings.SECRET_KEY) < 24:

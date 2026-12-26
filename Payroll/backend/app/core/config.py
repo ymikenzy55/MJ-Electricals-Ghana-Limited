@@ -10,13 +10,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(Path(__file__).resolve().parents[2] / ".env"),
+        # Read from root .env file (shared by all backends)
+        env_file=str(Path(__file__).resolve().parents[4] / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
     DATABASE_URL: str
-    SECRET_KEY: str = "change-me"
+    PAYROLL_SECRET_KEY: str
+    SECRET_KEY: str = ""  # Fallback, populated from PAYROLL_SECRET_KEY in __init__
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
     ENVIRONMENT: str = "development"
@@ -36,6 +38,12 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
     ]
     COMPANY_NAME: str = "MJ Electricals Ghana Limited"
+    
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        # Map PAYROLL_SECRET_KEY to SECRET_KEY for consistency
+        if not self.SECRET_KEY and self.PAYROLL_SECRET_KEY:
+            self.SECRET_KEY = self.PAYROLL_SECRET_KEY
 
 
 settings = Settings()

@@ -52,6 +52,12 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Website backend starting up...")
     
+    # Test database connection
+    from app.core.database import test_connection
+    db_ok = await test_connection()
+    if not db_ok:
+        logger.error("⚠️  Website backend starting WITHOUT database connection")
+    
     # Create website-owned tables only. The POS tables (products, branches,
     # branch_inventory ...) belong to the POS backend and are never touched.
     async with engine.begin() as conn:

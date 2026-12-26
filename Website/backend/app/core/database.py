@@ -8,15 +8,20 @@ import logging
 from typing import AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import text
 
 from app.core.config import settings
 
 logger = logging.getLogger("mj_website")
 
-# Convert postgresql:// to postgresql+asyncpg://
+# Ensure we're using asyncpg driver
 database_url = settings.DATABASE_URL
-if database_url.startswith("postgresql://"):
-    database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+if not database_url.startswith("postgresql+asyncpg://"):
+    if database_url.startswith("postgresql://"):
+        database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    else:
+        logger.error(f"❌ Invalid DATABASE_URL format: {database_url}")
+        raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
 
 engine = create_async_engine(
     database_url,
@@ -45,3 +50,16 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             yield session
         finally:
             await session.close()
+
+
+async def test_connection() -> bool:
+    """Test database connection and return True if successful."""
+    try:
+        async with engine.connect() as conn:
+            result = await conn.execute(text("SELECT 1"))
+            result.scalar()
+        logger.info("✅ Website backend: Database connection successful")
+        return True
+    except Exception as e:
+        logger.error(f"❌ Website backend: Database connection failed - {e}")
+        return False
