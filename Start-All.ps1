@@ -25,8 +25,8 @@ function Start-Server($name, $health, $exe, $arguments, $dir, $logName) {
 }
 
 function Backend($name, $dir, $port) {
-    $py = Join-Path $dir ".venv\Scripts\python.exe"
-    Start-Server "$name backend" "http://127.0.0.1:$port/api/v1/health" $py "-m uvicorn app.main:app --host 127.0.0.1 --port $port --no-access-log" $dir "$($name.ToLower())-backend"
+    $uv = "uv"
+    Start-Server "$name backend" "http://127.0.0.1:$port/api/v1/health" $uv "run uvicorn app.main:app --host 127.0.0.1 --port $port --no-access-log" $dir "$($name.ToLower())-backend"
 }
 function Frontend($name, $dir, $port) {
     $next = Join-Path $dir "node_modules\next\dist\bin\next"

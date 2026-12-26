@@ -5,7 +5,7 @@
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $procs = Get-CimInstance Win32_Process | Where-Object {
-    $_.Name -in 'python.exe', 'node.exe', 'cmd.exe', 'MJ POS.exe' -and
+    $_.Name -in 'python.exe', 'node.exe', 'cmd.exe', 'uv.exe', 'MJ POS.exe' -and
     ($_.CommandLine -like "*$root*" -or $_.ExecutablePath -like "$root*")
 }
 if (-not $procs) { Write-Host "Nothing running."; return }

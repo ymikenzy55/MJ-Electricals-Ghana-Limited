@@ -73,7 +73,7 @@ Guest checkout requires: `guest_name`, `guest_email`, `guest_phone`, and
 ```bash
 # Backend (port 8001)
 cd backend
-.venv/Scripts/python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8001
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8001
 
 # Frontend (port 3001) — not built yet
 cd frontend && npm install && npm run dev

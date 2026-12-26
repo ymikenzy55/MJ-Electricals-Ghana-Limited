@@ -48,7 +48,7 @@ API documentation (development mode): `http://127.0.0.1:<backend-port>/docs`
 
 | Layer | Technology |
 |---|---|
-| Backends | Python 3.13, FastAPI, SQLAlchemy 2, Pydantic 2, Uvicorn |
+| Backends | Python 3.13, FastAPI, SQLAlchemy 2, Pydantic 2, Uvicorn, uv |
 | Frontends | Next.js 16, React 19, TypeScript, Tailwind CSS |
 | Database | PostgreSQL (Neon); SQLite for offline POS terminals |
 | Auth | JWT (per app), bcrypt password hashing, login lockout |
@@ -80,7 +80,7 @@ API documentation (development mode): `http://127.0.0.1:<backend-port>/docs`
 ### Prerequisites
 
 - Windows 10/11
-- Python 3.13
+- [uv](https://docs.astral.sh/uv/) (Python package manager)
 - Node.js 20+ (22 LTS recommended)
 - A PostgreSQL database (Neon free tier works)
 
@@ -105,12 +105,37 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 ### 2. Install dependencies
 
-Run once per app (`POS`, `Website`, `Payroll`):
+#### Install uv (if not already installed)
 
 ```powershell
+# Using PowerShell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+After installation, restart your terminal or run `refreshenv` to update your PATH.
+
+#### Install backend and frontend dependencies
+
+The backends use `uv` for fast Python dependency management. Run once per app (`POS`, `Website`, `Payroll`):
+
+```powershell
+# POS
 cd POS\backend
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+uv sync
+cd ..\frontend
+npm ci
+cd ..\..
+
+# Website
+cd Website\backend
+uv sync
+cd ..\frontend
+npm ci
+cd ..\..
+
+# Payroll
+cd Payroll\backend
+uv sync
 cd ..\frontend
 npm ci
 cd ..\..
