@@ -36,6 +36,9 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3002",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        # Production Vercel domains
+        "https://mj-payroll-frontend.vercel.app",
+        "https://mj-payroll-frontend-*.vercel.app",  # Preview deployments
     ]
     COMPANY_NAME: str = "MJ Electricals Ghana Limited"
     
