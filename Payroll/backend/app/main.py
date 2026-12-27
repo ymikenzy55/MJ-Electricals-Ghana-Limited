@@ -142,9 +142,14 @@ app = FastAPI(
 )
 
 app.add_middleware(GZipMiddleware, minimum_size=800)
+
+# Allow all origins in production since we use bearer tokens (no credentials)
+cors_origins = ["*"] if settings.ENVIRONMENT == "production" else settings.CORS_ORIGINS
+logger.info(f"CORS_ORIGINS: {cors_origins}")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Workplace-Token"],

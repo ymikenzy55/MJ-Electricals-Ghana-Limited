@@ -38,9 +38,15 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(GZipMiddleware, minimum_size=800)
+
+# Allow all origins in production since we use bearer tokens (no credentials)
+# This is safe because allow_credentials=False
+cors_origins = ["*"] if settings.ENVIRONMENT == "production" else settings.CORS_ORIGINS
+logger.info(f"CORS_ORIGINS: {cors_origins}")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=cors_origins,
     allow_credentials=False,  # bearer tokens only
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
