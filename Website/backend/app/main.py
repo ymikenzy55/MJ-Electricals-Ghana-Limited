@@ -12,7 +12,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import Base, async_engine
 from app.routers import admin, auth, catalog, checkout, engagement
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(message)s")
@@ -60,7 +60,7 @@ async def lifespan(app: FastAPI):
     
     # Create website-owned tables only. The POS tables (products, branches,
     # branch_inventory ...) belong to the POS backend and are never touched.
-    async with engine.begin() as conn:
+    async with async_engine.begin() as conn:
         # Run table creation
         await conn.run_sync(
             lambda sync_conn: Base.metadata.create_all(
@@ -87,7 +87,7 @@ async def lifespan(app: FastAPI):
     
     # Shutdown
     logger.info("Website backend shutting down...")
-    await engine.dispose()
+    await async_engine.dispose()
     logger.info("✅ Website backend stopped")
 
 

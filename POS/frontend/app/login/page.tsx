@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, getStoredUser, login, storeSession } from "@/lib/api";
 import { getMeta, setMeta } from "@/lib/offline-db";
+import DownloadAppPrompt from "@/components/DownloadAppPrompt";
 
 const REMEMBER_KEY = "mj_pos_remember";
 const REMEMBER_PREF_KEY = "mj_pos_remember_pref";
@@ -27,6 +28,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showDownloadPrompt, setShowDownloadPrompt] = useState(false);
 
   useEffect(() => {
     const existing = getStoredUser();
@@ -59,8 +61,20 @@ export default function LoginPage() {
         localStorage.setItem(REMEMBER_PREF_KEY, "0");
         localStorage.removeItem(REMEMBER_KEY);
       }
-      const u = getStoredUser();
-      router.replace(u && u.branch_id == null ? "/portal" : "/dashboard");
+      
+      // Check if user is running desktop app or web version
+      // Desktop app would have window.electronAPI or similar identifier
+      const isDesktopApp = !!(window as any).electronAPI || (navigator.userAgent.includes('Electron'));
+      
+      if (!isDesktopApp) {
+        // User is on web version, show download prompt
+        setShowDownloadPrompt(true);
+      } else {
+        // User is on desktop app, go straight to dashboard
+        const u = getStoredUser();
+        router.replace(u && u.branch_id == null ? "/portal" : "/dashboard");
+      }
+      
     } catch (err) {
       if (err instanceof ApiError && err.status === 0) {
         // Network unreachable, try offline credential cache.
@@ -86,8 +100,31 @@ export default function LoginPage() {
     }
   }
 
+  const handleDownloadApp = () => {
+    // Trigger download from backend API
+    window.open("http://localhost:8000/api/v1/system/download/installer", "_blank");
+    // Then redirect to dashboard
+    const u = getStoredUser();
+    router.replace(u && u.branch_id == null ? "/portal" : "/dashboard");
+  };
+
+  const handleDismissDownload = () => {
+    // Just redirect to dashboard without downloading
+    const u = getStoredUser();
+    router.replace(u && u.branch_id == null ? "/portal" : "/dashboard");
+  };
+
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+    <>
+      {/* Download prompt overlay */}
+      {showDownloadPrompt && (
+        <DownloadAppPrompt
+          onDownload={handleDownloadApp}
+          onDismiss={handleDismissDownload}
+        />
+      )}
+
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
       {/* Background image */}
       <div
         className="absolute inset-0 bg-cover bg-center"
@@ -224,6 +261,7 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

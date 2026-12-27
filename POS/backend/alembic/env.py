@@ -62,8 +62,16 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    # Get the config section and ensure we use psycopg (not psycopg2)
+    cfg_section = config.get_section(config.config_ini_section, {})
+    db_url = cfg_section.get("sqlalchemy.url", "")
+    
+    # If the URL starts with postgresql:// (no driver specified), use psycopg
+    if db_url.startswith("postgresql://"):
+        cfg_section["sqlalchemy.url"] = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        cfg_section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )

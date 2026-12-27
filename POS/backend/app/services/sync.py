@@ -113,8 +113,13 @@ _last_probe_ok: bool | None = None
 def _cloud():
     global _cloud_engine, CloudSession
     if _cloud_engine is None:
+        # Ensure we use psycopg (v3) driver, not psycopg2
+        cloud_url = settings.DATABASE_URL
+        if cloud_url.startswith("postgresql://"):
+            cloud_url = cloud_url.replace("postgresql://", "postgresql+psycopg://", 1)
+        
         _cloud_engine = create_engine(
-            settings.DATABASE_URL,
+            cloud_url,
             connect_args={"connect_timeout": 5},
             pool_size=2,
             pool_pre_ping=True,

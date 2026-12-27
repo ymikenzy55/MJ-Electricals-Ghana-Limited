@@ -21,19 +21,34 @@ logger = logging.getLogger("mj_website")
 database_url = settings.DATABASE_URL
 print(f"🔍 Website backend: Raw DATABASE_URL from settings: {database_url}")
 
-# Sync URL for psycopg2 (remove +asyncpg)
+# Sync URL for psycopg (needs sslmode, not ssl)
 sync_url = database_url
-if sync_url.startswith("postgresql+asyncpg://"):
-    sync_url = sync_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+if not sync_url.startswith("postgresql://") and not sync_url.startswith("postgresql+psycopg://"):
+    if sync_url.startswith("postgresql+asyncpg://"):
+        sync_url = sync_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    else:
+        logger.error(f"❌ Invalid DATABASE_URL format: {database_url}")
+        raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
 
-# Async URL for asyncpg (add +asyncpg if needed)
+# Add sslmode for psycopg if not present
+if "sslmode=" not in sync_url and "ssl=" not in sync_url:
+    sync_url += "?sslmode=require" if "?" not in sync_url else "&sslmode=require"
+elif "ssl=" in sync_url:
+    # Replace ssl= with sslmode= for psycopg
+    sync_url = sync_url.replace("?ssl=", "?sslmode=").replace("&ssl=", "&sslmode=")
+
+# Async URL for asyncpg (needs ssl=, not sslmode=, when used through SQLAlchemy)
 async_url = database_url
 if not async_url.startswith("postgresql+asyncpg://"):
     if async_url.startswith("postgresql://"):
         async_url = async_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-    else:
-        logger.error(f"❌ Invalid DATABASE_URL format: {database_url}")
-        raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
+
+# Add ssl= for asyncpg if not present
+if "ssl=" not in async_url and "sslmode=" not in async_url:
+    async_url += "?ssl=require" if "?" not in async_url else "&ssl=require"
+elif "sslmode=" in async_url:
+    # Replace sslmode= with ssl= for asyncpg through SQLAlchemy
+    async_url = async_url.replace("?sslmode=", "?ssl=").replace("&sslmode=", "&ssl=")
 
 print(f"🔍 Website backend: Sync connection string: {sync_url}")
 print(f"🔍 Website backend: Async connection string: {async_url}")
@@ -52,6 +67,33 @@ SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,
     expire_on_commit=False,
+)
+
+# Async engine (for future async endpoints and lifespan)
+async_engine = create_async_engine(
+    async_url,
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=300,
+    pool_pre_ping=True,
+    echo=settings.ENVIRONMENT == "development",
+)
+
+AsyncSessionLocal = async_sessionmaker(
+    async_engine, 
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autoflush=False,
+)
+
+# Async engine (for future async endpoints and lifespan)
+async_engine = create_async_engine(
+    async_url,
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=300,
+    pool_pre_ping=True,
+    echo=settings.ENVIRONMENT == "development",
 )
 
 # Async engine (for future async endpoints)

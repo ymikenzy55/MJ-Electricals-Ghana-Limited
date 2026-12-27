@@ -1,0 +1,3 @@
+@echo off
+echo Starting MJ POS Desktop...
+start "" node_modules\.bin\electron.cmd .

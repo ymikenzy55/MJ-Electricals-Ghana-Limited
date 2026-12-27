@@ -69,6 +69,14 @@ def _build_async_engine(url: str):
             logger.error(f"❌ Invalid DATABASE_URL format: {url}")
             raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
     
+    # Ensure SSL parameter for asyncpg (ssl=require for SQLAlchemy compatibility)
+    # Note: When using asyncpg through SQLAlchemy, use 'ssl=' not 'sslmode='
+    if "ssl=" not in url and "sslmode=" not in url:
+        url += "?ssl=require" if "?" not in url else "&ssl=require"
+    elif "sslmode=" in url:
+        # Replace sslmode= with ssl= for asyncpg through SQLAlchemy
+        url = url.replace("?sslmode=", "?ssl=").replace("&sslmode=", "&ssl=")
+    
     print(f"🔍 POS backend: Creating async engine with URL: {url}")
     
     return create_async_engine(

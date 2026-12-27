@@ -1,50 +1,82 @@
-# ---------------------------------------------------------------- secrets
-.env
-.env.*
-!.env.example
-*.pem
-POS/installer/secrets/*
-!POS/installer/secrets/.gitignore
-
-# ------------------------------------------------------------ dependencies
-node_modules/
-.venv/
-venv/
-.venv*/
+# Python
 __pycache__/
 *.py[cod]
-.python-version
-uv.lock
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.venv/
+venv/
+ENV/
+env/
 
-# ------------------------------------------------------------ build output
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 .next/
 out/
-build/
-dist/
-*.tsbuildinfo
-next-env.d.ts
-POS/installer/build/
-POS/installer/dist/
-POS/installer/vendor/
-POS/MJ POS.exe
-POS/MJPOS.ico
+.cache/
 
-# ----------------------------------------------------- local data and logs
-# Offline POS database and backups hold real sales and customer records.
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Database
 *.db
-*.db-shm
-*.db-wal
-POS/backend/data/
-logs/
-*.log
-*.err
-nul
+*.sqlite
+*.sqlite3
 
-# One-off catalogue import workspace (scraped images, data dumps)
-import/
-
-# ---------------------------------------------------------------- editors
+# IDE
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# OS
 .DS_Store
 Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temp
+tmp/
+temp/
+
+# Alembic
+alembic/versions/*.py
+!alembic/versions/.gitkeep
+
+# Desktop app
+desktop-app/node_modules/
+desktop-app/dist/
+desktop-app/frontend-build/
+desktop-app/backend-dist/
+desktop-app/portable/
+desktop-app/*.zip
+
+# Backups
+*.bak
+backups/
+
+nul

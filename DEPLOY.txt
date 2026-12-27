@@ -1,0 +1,142 @@
+═══════════════════════════════════════════════════════════
+ MJ ELECTRICALS - DEPLOYMENT STEPS
+═══════════════════════════════════════════════════════════
+
+STEP 1: CREATE GITHUB REPOS
+────────────────────────────
+1. Go to: https://github.com/new
+2. Create 6 repositories (one at a time):
+   - mj-pos-backend (Private)
+   - mj-pos-frontend (Private)
+   - mj-website-backend (Private)
+   - mj-website-frontend (Private)
+   - mj-payroll-backend (Private)
+   - mj-payroll-frontend (Private)
+
+   ⚠️ DO NOT initialize with README or .gitignore
+
+STEP 2: PUSH CODE TO GITHUB
+────────────────────────────
+Run this script:
+   .\push-to-github.ps1
+
+Enter your GitHub username when prompted.
+
+STEP 3: CREATE DATABASE ON RENDER
+──────────────────────────────────
+1. Go to: https://render.com
+2. Sign up with GitHub
+3. Dashboard → New → PostgreSQL
+4. Name: mj-electricals-db
+5. Plan: Free (or Starter for production)
+6. Click "Create Database"
+7. COPY "External Database URL" - you'll need it!
+   Format: postgres://user:pass@host/db
+
+STEP 4: DEPLOY BACKENDS ON RENDER
+──────────────────────────────────
+Do this 3 times (for POS, Website, Payroll):
+
+1. Dashboard → New → Web Service
+2. Connect GitHub account
+3. Select repo: mj-pos-backend (then website, then payroll)
+4. Settings:
+   Name: mj-pos-backend
+   Region: Oregon
+   Branch: main
+   Build Command: pip install uv && uv pip install --system -r requirements.txt
+   Start Command: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+
+5. Environment Variables (click Advanced):
+   DATABASE_URL = <paste postgres URL from Step 3>
+   POS_SECRET_KEY = <random string - see below>
+   SECRET_KEY = <same as above>
+   ENVIRONMENT = production
+   POS_MODE = cloud
+
+6. Click "Create Web Service"
+7. Wait 5-10 minutes for deploy
+8. After success, go to Shell tab and run:
+   alembic upgrade head
+
+9. Test: Visit https://mj-pos-backend.onrender.com/api/v1/health
+   Should return: {"status":"healthy"}
+
+10. SAVE THE URL! You need it for Vercel
+
+REPEAT for Website and Payroll backends:
+- Website: Use WEBSITE_SECRET_KEY instead of POS_SECRET_KEY
+- Payroll: Use PAYROLL_SECRET_KEY instead of POS_SECRET_KEY
+- Both: Same DATABASE_URL, same process
+
+STEP 5: DEPLOY FRONTENDS ON VERCEL
+───────────────────────────────────
+Do this 3 times (for POS, Website, Payroll):
+
+1. Go to: https://vercel.com
+2. Sign up with GitHub
+3. Dashboard → Add New → Project
+4. Import: mj-pos-frontend (then website, then payroll)
+5. Framework: Next.js (auto-detected)
+6. Environment Variables:
+   NEXT_PUBLIC_API_URL = https://mj-pos-backend.onrender.com
+
+7. Click "Deploy"
+8. Wait 2-3 minutes
+9. Click "Visit" to test
+10. SAVE THE URL!
+
+REPEAT for Website and Payroll frontends
+
+STEP 6: UPDATE CORS IN BACKENDS
+────────────────────────────────
+For each backend repo on GitHub:
+
+1. Edit: app/core/config.py
+2. Find CORS_ORIGINS
+3. Add your Vercel URLs:
+   CORS_ORIGINS: list[str] = [
+       "http://localhost:3000",
+       "https://mj-pos.vercel.app",
+       "https://mj-pos-*.vercel.app",
+   ]
+
+4. Commit and push
+5. Render will auto-redeploy!
+
+═══════════════════════════════════════════════════════════
+ GENERATE SECRET KEYS
+═══════════════════════════════════════════════════════════
+
+Windows PowerShell:
+-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | % {[char]$_})
+
+Or use: https://generate-secret.vercel.app/32
+
+═══════════════════════════════════════════════════════════
+ YOUR LIVE URLS
+═══════════════════════════════════════════════════════════
+
+POS:
+  Frontend: https://mj-pos.vercel.app
+  Backend:  https://mj-pos-backend.onrender.com
+
+Website:
+  Frontend: https://mj-website.vercel.app
+  Backend:  https://mj-website-backend.onrender.com
+
+Payroll:
+  Frontend: https://mj-payroll.vercel.app
+  Backend:  https://mj-payroll-backend.onrender.com
+
+═══════════════════════════════════════════════════════════
+ DONE! 🎉
+═══════════════════════════════════════════════════════════
+
+Test everything:
+1. Visit POS frontend URL
+2. Try logging in
+3. Check if dashboard loads
+4. Test desktop app download
+
+═══════════════════════════════════════════════════════════

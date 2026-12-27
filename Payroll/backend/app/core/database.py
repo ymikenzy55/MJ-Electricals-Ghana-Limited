@@ -13,12 +13,21 @@ logger = logging.getLogger("mj_payroll")
 database_url = settings.DATABASE_URL
 print(f"🔍 Payroll backend: Raw DATABASE_URL from settings: {database_url}")
 
+# Convert to asyncpg format if needed
 if not database_url.startswith("postgresql+asyncpg://"):
     if database_url.startswith("postgresql://"):
         database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
     else:
         logger.error(f"❌ Invalid DATABASE_URL format: {database_url}")
         raise ValueError("DATABASE_URL must start with postgresql:// or postgresql+asyncpg://")
+
+# Ensure SSL parameter for asyncpg (ssl=require)
+# Note: asyncpg accepts 'ssl=' in URL params, not 'sslmode=' when used through SQLAlchemy
+if "ssl=" not in database_url and "sslmode=" not in database_url:
+    database_url += "?ssl=require" if "?" not in database_url else "&ssl=require"
+elif "sslmode=" in database_url:
+    # Replace sslmode= with ssl= for asyncpg through SQLAlchemy
+    database_url = database_url.replace("?sslmode=", "?ssl=").replace("&sslmode=", "&ssl=")
 
 print(f"🔍 Payroll backend: Final connection string: {database_url}")
 

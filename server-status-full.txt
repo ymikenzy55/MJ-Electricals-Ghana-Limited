@@ -1,0 +1,17 @@
+﻿MJ Electricals Server Status - 2026-12-26 03:34:55
+============================================================
+
+BACKENDS:
+  ✅ Website (8001): ok
+  ✅ Payroll (8002): ok
+  ✅ POS (8000): ok
+
+FRONTENDS:
+  ❌ Website (3001): DOWN
+  ❌ Payroll (3002): DOWN
+  ✅ POS (3000): UP
+
+ACCESS URLs:
+  Website: http://localhost:3001
+  Payroll: http://localhost:3002
+  POS:     http://localhost:3000

@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        # Production Vercel domains (will be added after deployment)
+        # "https://mj-pos.vercel.app",
+        # "https://mj-pos-*.vercel.app",  # Preview deployments
     ]
     # Website backend admin API — proxied server-side so the admin key and
     # website-management permissions are never exposed to the browser.
