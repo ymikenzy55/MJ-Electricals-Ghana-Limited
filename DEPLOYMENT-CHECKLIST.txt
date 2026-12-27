@@ -1,0 +1,196 @@
+═══════════════════════════════════════════════════════════════════════
+                    MJ ELECTRICALS DEPLOYMENT CHECKLIST
+═══════════════════════════════════════════════════════════════════════
+
+✅ = Completed    ⏳ = In Progress    ⬜ = Not Started
+
+LATEST COMMIT: cbbfd20
+GITHUB: https://github.com/ymikenzy55/MJ-Electricals-Ghana-Limited
+
+═══════════════════════════════════════════════════════════════════════
+PHASE 1: BACKEND DEPLOYMENTS (Render)
+═══════════════════════════════════════════════════════════════════════
+
+POS BACKEND
+-----------
+⏳ 1. Check if auto-deploy started in Render dashboard
+⏳ 2. Verify build logs show Python 3.13.0
+⏳ 3. Verify pip installs slowapi, asyncpg, uvicorn successfully
+⏳ 4. Wait for deployment to complete (Status: Live)
+⏳ 5. Test root endpoint: curl https://[url]/
+⏳ 6. Test health endpoint: curl https://[url]/api/v1/health
+⏳ 7. Open Render Shell and run: alembic upgrade head
+⏳ 8. Save backend URL: _____________________________________
+
+WEBSITE BACKEND
+---------------
+⬜ 1. Check if auto-deploy started in Render dashboard
+⬜ 2. Verify build logs show Python 3.13.0
+⬜ 3. Verify pip installs all dependencies successfully
+⬜ 4. Wait for deployment to complete (Status: Live)
+⬜ 5. Test root endpoint: curl https://[url]/
+⬜ 6. Test health endpoint: curl https://[url]/api/v1/health
+⬜ 7. Save backend URL: _____________________________________
+
+PAYROLL BACKEND
+---------------
+⬜ 1. Check if auto-deploy started in Render dashboard
+⬜ 2. Verify build logs show Python 3.13.0
+⬜ 3. Verify pip installs all dependencies successfully
+⬜ 4. Wait for deployment to complete (Status: Live)
+⬜ 5. Test root endpoint: curl https://[url]/
+⬜ 6. Test health endpoint: curl https://[url]/api/v1/health
+⬜ 7. Save backend URL: _____________________________________
+
+═══════════════════════════════════════════════════════════════════════
+PHASE 2: FRONTEND DEPLOYMENTS (Vercel)
+═══════════════════════════════════════════════════════════════════════
+
+POS FRONTEND
+------------
+⬜ 1. Connect GitHub repo to Vercel
+⬜ 2. Set Root Directory: POS/frontend
+⬜ 3. Set Framework Preset: Next.js
+⬜ 4. Add Environment Variable:
+      NEXT_PUBLIC_API_URL = [POS Backend URL from above]
+⬜ 5. Deploy
+⬜ 6. Test login page loads
+⬜ 7. Save frontend URL: ____________________________________
+
+WEBSITE FRONTEND
+----------------
+⬜ 1. Connect GitHub repo to Vercel (new project)
+⬜ 2. Set Root Directory: Website/frontend
+⬜ 3. Set Framework Preset: Next.js
+⬜ 4. Add Environment Variable:
+      NEXT_PUBLIC_API_URL = [Website Backend URL from above]
+⬜ 5. Deploy
+⬜ 6. Test homepage loads
+⬜ 7. Save frontend URL: ____________________________________
+
+PAYROLL FRONTEND
+----------------
+⬜ 1. Connect GitHub repo to Vercel (new project)
+⬜ 2. Set Root Directory: Payroll/frontend
+⬜ 3. Set Framework Preset: Next.js
+⬜ 4. Add Environment Variable:
+      NEXT_PUBLIC_API_URL = [Payroll Backend URL from above]
+⬜ 5. Deploy
+⬜ 6. Test login page loads
+⬜ 7. Save frontend URL: ____________________________________
+
+═══════════════════════════════════════════════════════════════════════
+PHASE 3: CORS CONFIGURATION
+═══════════════════════════════════════════════════════════════════════
+
+⬜ 1. Update POS/backend/app/core/config.py:
+      Add POS Frontend URLs to CORS_ORIGINS list
+
+⬜ 2. Update Website/backend/app/core/config.py:
+      Add Website Frontend URLs to CORS_ORIGINS list
+
+⬜ 3. Update Payroll/backend/app/core/config.py:
+      Add Payroll Frontend URLs to CORS_ORIGINS list
+
+⬜ 4. Commit and push changes:
+      git add -A
+      git commit -m "Update CORS origins with production URLs"
+      git push
+
+⬜ 5. Wait for Render auto-redeploy (~5 mins per backend)
+
+═══════════════════════════════════════════════════════════════════════
+PHASE 4: FINAL TESTING
+═══════════════════════════════════════════════════════════════════════
+
+POS SYSTEM
+----------
+⬜ 1. Open POS frontend URL
+⬜ 2. Test login (use admin credentials from database)
+⬜ 3. Test dashboard loads
+⬜ 4. Test creating a sale
+⬜ 5. Test inventory check
+⬜ 6. Test reports page
+
+WEBSITE
+-------
+⬜ 1. Open Website frontend URL
+⬜ 2. Test homepage loads with products
+⬜ 3. Test product detail page
+⬜ 4. Test add to cart
+⬜ 5. Test checkout flow
+⬜ 6. Test customer registration/login
+
+PAYROLL
+-------
+⬜ 1. Open Payroll frontend URL
+⬜ 2. Test admin login
+⬜ 3. Test employee list loads
+⬜ 4. Test attendance recording
+⬜ 5. Test payslip generation
+⬜ 6. Test reports
+
+DESKTOP APP DOWNLOAD
+---------------------
+⬜ 1. Open POS frontend, try to login
+⬜ 2. Should see download prompt if not on desktop app
+⬜ 3. Click "Download Now"
+⬜ 4. Verify file downloads: MJ-POS-Setup.exe (29.69 MB)
+
+═══════════════════════════════════════════════════════════════════════
+TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════
+
+If Build Fails:
+1. Check Render build logs for specific error
+2. Verify PYTHON_VERSION=3.13.0 is set
+3. Verify Root Directory is correct (POS/backend, etc)
+4. Try "Clear build cache & deploy"
+
+If Health Check Fails:
+1. Verify healthCheckPath is "/" not "/api/v1/health"
+2. Check deploy logs for startup errors
+3. Verify DATABASE_URL is set correctly
+
+If CORS Errors:
+1. Check browser console for exact error
+2. Verify Vercel URL is added to backend CORS_ORIGINS
+3. Include preview deployment pattern: "https://app-*.vercel.app"
+4. Redeploy backend after updating CORS
+
+If 500 Errors:
+1. Check Render logs for backend
+2. Verify DATABASE_URL connection
+3. Check all environment variables are set
+4. Verify migrations ran successfully
+
+═══════════════════════════════════════════════════════════════════════
+PRODUCTION URLS (Fill in after deployment)
+═══════════════════════════════════════════════════════════════════════
+
+POS Backend:    _______________________________________________
+POS Frontend:   _______________________________________________
+
+Website Backend: _______________________________________________
+Website Frontend: _______________________________________________
+
+Payroll Backend: _______________________________________________
+Payroll Frontend: _______________________________________________
+
+Database:        _______________________________________________
+
+═══════════════════════════════════════════════════════════════════════
+NOTES
+═══════════════════════════════════════════════════════════════════════
+
+
+
+
+
+
+
+
+
+
+
+═══════════════════════════════════════════════════════════════════════
