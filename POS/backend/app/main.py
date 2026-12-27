@@ -120,6 +120,12 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
+@app.get("/")
+def root():
+    """Root endpoint for health checks"""
+    return {"status": "ok", "service": "MJ Electricals POS API", "version": "1.0.0"}
+
+
 @app.get("/api/v1/health")
 def health():
     return {"status": "ok"}

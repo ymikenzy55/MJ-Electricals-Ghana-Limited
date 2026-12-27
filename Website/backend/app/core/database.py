@@ -79,24 +79,7 @@ async_engine = create_async_engine(
     echo=settings.ENVIRONMENT == "development",
 )
 
-AsyncSessionLocal = async_sessionmaker(
-    async_engine, 
-    class_=AsyncSession,
-    expire_on_commit=False,
-    autoflush=False,
-)
-
 # Async engine (for future async endpoints and lifespan)
-async_engine = create_async_engine(
-    async_url,
-    pool_size=10,
-    max_overflow=20,
-    pool_recycle=300,
-    pool_pre_ping=True,
-    echo=settings.ENVIRONMENT == "development",
-)
-
-# Async engine (for future async endpoints)
 async_engine = create_async_engine(
     async_url,
     pool_size=10,

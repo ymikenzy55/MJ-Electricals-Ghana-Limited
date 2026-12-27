@@ -138,6 +138,12 @@ for r in (catalog, auth, checkout, engagement, admin):
     app.include_router(r.router)
 
 
+@app.get("/")
+async def root():
+    """Root endpoint for health checks."""
+    return {"status": "ok", "service": "MJ Electricals Website API", "version": "2.0.0"}
+
+
 @app.get("/api/v1/health")
 async def health():
     """Health check endpoint."""

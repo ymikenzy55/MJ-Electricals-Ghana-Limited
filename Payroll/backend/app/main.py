@@ -172,6 +172,12 @@ for r in (auth, employees, attendance, attendance_reports, payments, payroll, wo
     app.include_router(r.router)
 
 
+@app.get("/")
+async def root():
+    """Root endpoint for health checks."""
+    return {"status": "ok", "service": "MJ Electricals Payroll & Attendance", "version": "1.0.0"}
+
+
 @app.get("/api/v1/health")
 async def health():
     """Health check endpoint."""

@@ -18,4 +18,4 @@ services:
         value: production
       - key: PYTHON_VERSION
         value: 3.13.0
-    healthCheckPath: /api/v1/health
+    healthCheckPath: /
