@@ -39,14 +39,13 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(GZipMiddleware, minimum_size=800)
 
-# Allow all origins in production since we use bearer tokens (no credentials)
-# This is safe because allow_credentials=False
-cors_origins = ["*"] if settings.ENVIRONMENT == "production" else settings.CORS_ORIGINS
-logger.info(f"CORS_ORIGINS: {cors_origins}")
+# TEMPORARY: Allow all origins until CORS is properly configured
+# This is safe because we use bearer tokens (allow_credentials=False)
+logger.info("Enabling CORS for all origins (*)")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins,
+    allow_origins=["*"],  # Allow all origins temporarily
     allow_credentials=False,  # bearer tokens only
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
@@ -56,7 +55,22 @@ app.add_middleware(
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    # Handle CORS preflight (OPTIONS) requests explicitly
+    if request.method == "OPTIONS":
+        return JSONResponse(
+            content={},
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+                "Access-Control-Allow-Headers": "Authorization, Content-Type",
+                "Access-Control-Max-Age": "600",
+            }
+        )
+    
     response = await call_next(request)
+    # Don't override CORS headers that were already set
+    if "access-control-allow-origin" not in response.headers:
+        logger.warning(f"CORS headers missing for {request.method} {request.url.path}")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
