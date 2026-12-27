@@ -38,11 +38,13 @@ def _build_engine(url: str):
 
         return sqlite_engine
     
-    # For PostgreSQL, keep sync engine for backward compatibility
-    # Convert postgresql+asyncpg:// back to postgresql:// for psycopg
+    # For PostgreSQL, use psycopg (version 3) driver
+    # Ensure URL uses postgresql+psycopg:// format
     sync_url = url
     if url.startswith("postgresql+asyncpg://"):
-        sync_url = url.replace("postgresql+asyncpg://", "postgresql://", 1)
+        sync_url = url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql://"):
+        sync_url = url.replace("postgresql://", "postgresql+psycopg://", 1)
     
     return create_engine(
         sync_url,
